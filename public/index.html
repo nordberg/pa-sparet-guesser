@@ -20,15 +20,19 @@
     <h1><span class="logo">🚂</span> På Spåret-gissaren</h1>
     <p class="tagline">Gissa veckans tre städer <em>innan</em> första ledtråden. Helt omöjligt. Väldigt roligt.</p>
     <div class="countdown-card">
-      <div class="label">Nästa avgång</div>
+      <div class="label" id="countdown-label">Nästa avgång</div>
       <div class="when" id="round-date">…</div>
       <div class="countdown" id="countdown">…</div>
     </div>
   </header>
 
   <main>
-    <section class="card ticket" aria-labelledby="guess-title">
+    <section class="card ticket" id="guess-card" aria-labelledby="guess-title">
       <h2 id="guess-title">Din biljett</h2>
+      <div id="season-closed" class="season-closed" hidden>
+        <p class="season-closed-title">🔒 Säsongen är avslutad</p>
+        <p class="muted">Biljettluckan är stängd tills nästa säsong drar igång. Tack för alla gissningar och bra kämpat!</p>
+      </div>
       <form id="guess-form" autocomplete="off">
         <label class="field">
           <span>Ditt namn</span>
@@ -43,17 +47,18 @@
         <button type="submit" class="btn" id="submit-btn">Stämpla biljetten</button>
         <p class="msg" id="form-msg" role="status"></p>
       </form>
-      <p class="hint">Du kan ändra din gissning fram till fredag 20:00. Allas gissningar är förseglade tills tåget går.</p>
+      <p class="hint" id="guess-hint">Du kan ändra din gissning fram till fredag 20:00. Allas gissningar är förseglade tills tåget går.</p>
     </section>
 
-    <section class="card" aria-labelledby="week-title">
+    <section class="card" id="week-card" aria-labelledby="week-title">
       <h2 id="week-title">Veckans resenärer</h2>
       <div id="this-week" class="chips"><span class="muted">Laddar…</span></div>
     </section>
 
-    <section class="card" aria-labelledby="board-title">
+    <section class="card" id="board-card" aria-labelledby="board-title">
       <h2 id="board-title">Topplista</h2>
-      <p class="hint">1 poäng per rätt stad. Ordningen spelar ingen roll.</p>
+      <p class="hint" id="board-hint">1 poäng per rätt stad. Ordningen spelar ingen roll.</p>
+      <div id="final-podium" hidden></div>
       <div id="leaderboard"><span class="muted">Laddar…</span></div>
     </section>
 

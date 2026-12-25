@@ -6,6 +6,7 @@ let password = null;
 let rounds = [];
 let guesses = [];
 let currentRound = null;
+let seasonEnded = false;
 
 function ssGet() { try { return sessionStorage.getItem(PW_KEY); } catch { return null; } }
 function ssSet(v) { try { v ? sessionStorage.setItem(PW_KEY, v) : sessionStorage.removeItem(PW_KEY); } catch { /* ignore */ } }
@@ -26,10 +27,11 @@ function addDays(iso, n) {
 }
 
 async function load() {
-  [currentRound, rounds, guesses] = await Promise.all([
+  [currentRound, rounds, guesses, seasonEnded] = await Promise.all([
     rpc('current_round_date'),
     select('rounds', 'select=*'),
     rpc('admin_list_guesses', { p_password: password }),
+    rpc('is_season_ended').catch(() => false),
   ]);
   // Offer: current Friday, the previous few Fridays, and any date with data.
   const dates = new Set([currentRound]);
@@ -48,7 +50,25 @@ async function load() {
   }).join('');
   sel.value = prevValue && dates.has(prevValue) ? prevValue : defaultDate;
   fillAnswers();
+  renderSeason();
   renderGuesses();
+}
+
+function renderSeason() {
+  const status = $('season-status');
+  const btn = $('season-toggle');
+  btn.disabled = false;
+  if (seasonEnded) {
+    status.className = 'season-state ended';
+    status.innerHTML = 'Säsongen är <b>avslutad</b> – gissningar är låsta och slutställningen visas.';
+    btn.textContent = 'Öppna säsongen igen';
+    btn.className = 'btn';
+  } else {
+    status.className = 'season-state open';
+    status.innerHTML = 'Säsongen är <b>öppen</b> – gissningar tas emot som vanligt.';
+    btn.textContent = 'Avsluta säsongen';
+    btn.className = 'btn secondary';
+  }
 }
 
 function fillAnswers() {
@@ -106,6 +126,30 @@ $('answers-form').addEventListener('submit', async (e) => {
   } catch (err) {
     m.className = 'msg error';
     m.textContent = err.message;
+  }
+});
+
+$('season-toggle').addEventListener('click', async () => {
+  const next = !seasonEnded;
+  const promptText = next
+    ? 'Avsluta säsongen och låsa gissningarna?'
+    : 'Öppna säsongen igen så att gissningar kan lämnas?';
+  if (!confirm(promptText)) return;
+  const btn = $('season-toggle');
+  const m = $('season-msg');
+  btn.disabled = true;
+  m.className = 'msg';
+  m.textContent = next ? 'Avslutar säsongen…' : 'Öppnar säsongen…';
+  try {
+    await rpc('admin_set_season_ended', { p_password: password, p_ended: next });
+    await load();
+    m.className = 'msg ok';
+    m.textContent = next ? 'Säsongen är avslutad och låst! 🏆' : 'Säsongen är öppen igen! 🎫';
+  } catch (err) {
+    m.className = 'msg error';
+    m.textContent = err.message;
+  } finally {
+    btn.disabled = false;
   }
 });
 

@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const form = $('guess-form');
 const msg = $('form-msg');
 
-let state = { currentRound: null, rounds: [], guesses: [] };
+let state = { currentRound: null, rounds: [], guesses: [], seasonEnded: false };
 let timer;
 
 const LS_NAME = 'ps:name';
@@ -36,12 +36,13 @@ function setRevealed(date, reveal) {
 
 async function load() {
   try {
-    const [currentRound, rounds, guesses] = await Promise.all([
+    const [currentRound, rounds, guesses, seasonEnded] = await Promise.all([
       rpc('current_round_date'),
       select('rounds', 'select=*'),
       rpc('list_guesses'),
+      rpc('is_season_ended').catch(() => false),
     ]);
-    state = { currentRound, rounds, guesses };
+    state = { currentRound, rounds, guesses, seasonEnded: Boolean(seasonEnded) };
     render();
   } catch (e) {
     $('this-week').innerHTML = `<span class="error">Kunde inte ladda: ${esc(e.message)}</span>`;
@@ -52,6 +53,7 @@ async function load() {
 
 function render() {
   renderHeader();
+  renderGuessLock();
   renderThisWeek();
   renderLeaderboard();
   renderHistory();
@@ -60,10 +62,17 @@ function render() {
 }
 
 function renderHeader() {
+  clearInterval(timer);
+  if (state.seasonEnded) {
+    $('countdown-label').textContent = 'Säsongen är avslutad';
+    $('round-date').textContent = 'Tack för den här säsongen!';
+    $('countdown').textContent = '🏆 Slutställning';
+    return;
+  }
   const d = state.currentRound;
+  $('countdown-label').textContent = 'Nästa avgång';
   $('round-date').textContent = `${formatDate(d)} kl. 20:00`;
   const deadline = deadlineFor(d);
-  clearInterval(timer);
   const tick = () => {
     const left = deadline - Date.now();
     $('countdown').textContent = formatCountdown(left);
@@ -71,6 +80,15 @@ function renderHeader() {
   };
   tick();
   timer = setInterval(tick, 1000);
+}
+
+function renderGuessLock() {
+  const locked = state.seasonEnded;
+  $('season-closed').hidden = !locked;
+  form.hidden = locked;
+  $('guess-hint').hidden = locked;
+  $('week-card').hidden = locked;
+  $('guess-card').classList.toggle('is-locked', locked);
 }
 
 function renderThisWeek() {
@@ -95,6 +113,13 @@ function answersFor(date) {
 }
 
 function renderLeaderboard() {
+  const ended = state.seasonEnded;
+  $('board-card').classList.toggle('final-standing', ended);
+  $('board-title').textContent = ended ? '🏆 Slutställning' : 'Topplista';
+  $('board-hint').textContent = ended
+    ? 'Slutresultat för säsongen. 1 poäng per rätt stad.'
+    : '1 poäng per rätt stad. Ordningen spelar ingen roll.';
+
   const table = new Map();
   for (const g of state.guesses) {
     if (g.sealed) continue;
@@ -109,10 +134,30 @@ function renderLeaderboard() {
     table.set(key, row);
   }
   const rows = [...table.values()].sort((a, b) => b.points - a.points || b.best - a.best || a.name.localeCompare(b.name, 'sv'));
+  const podium = $('final-podium');
   if (!rows.length) {
+    podium.hidden = true;
+    podium.innerHTML = '';
     $('leaderboard').innerHTML = '<span class="muted">Inga poäng än. Vänta tills första facit är inne.</span>';
     return;
   }
+
+  if (ended) {
+    const topScore = rows[0].points;
+    const winners = rows.filter((r) => r.points === topScore);
+    const label = winners.length > 1 ? 'Delad vinst' : 'Säsongens vinnare';
+    const names = winners.map((w) => esc(w.name)).join(' & ');
+    podium.hidden = false;
+    podium.innerHTML = `<div class="winner-banner">
+      <div class="winner-label">${label}</div>
+      <div class="winner-names">🥇 ${names}</div>
+      <div class="winner-score">${topScore} poäng</div>
+    </div>`;
+  } else {
+    podium.hidden = true;
+    podium.innerHTML = '';
+  }
+
   const medal = ['🥇', '🥈', '🥉'];
   let rank = 0, prev = null;
   $('leaderboard').innerHTML = `<table class="board">
@@ -226,6 +271,11 @@ form.elements.player.addEventListener('change', (e) => fillCitiesFor(e.target.va
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (state.seasonEnded) {
+    msg.className = 'msg error';
+    msg.textContent = 'Säsongen är avslutad. Det går inte att gissa just nu.';
+    return;
+  }
   const f = Object.fromEntries(new FormData(form));
   const btn = $('submit-btn');
   btn.disabled = true;

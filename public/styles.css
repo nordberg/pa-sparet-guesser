@@ -161,6 +161,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 
 .msg { min-height: 1.4em; margin: 10px 0 0; font-weight: 600; }
 .msg.ok { color: var(--green); }
+.msg.warn { color: #a66a00; }
 .msg.error, .error { color: var(--red); }
 .hint { color: var(--muted); font-size: 0.88rem; margin: 8px 0 0; }
 .card h2 + .hint { margin: -6px 0 12px; }

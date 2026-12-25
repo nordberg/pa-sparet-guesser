@@ -1,5 +1,5 @@
 // Offline-friendly app shell. Data calls to Supabase always go to the network.
-const CACHE = 'ps-v4';
+const CACHE = 'ps-v5';
 const SHELL = [
   '/',
   '/styles.css',

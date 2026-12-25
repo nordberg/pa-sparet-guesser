@@ -1,4 +1,4 @@
-import { rpc, select, deadlineFor, formatDate, formatCountdown, score, esc, registerSW } from './common.js';
+import { rpc, select, deadlineFor, formatDate, formatCountdown, normalizeCity, score, esc, registerSW } from './common.js';
 
 registerSW();
 
@@ -110,6 +110,37 @@ function answersFor(date) {
   const r = state.rounds.find((x) => x.air_date === date);
   if (!r || !(r.answer1 || r.answer2 || r.answer3)) return null;
   return [r.answer1, r.answer2, r.answer3];
+}
+
+function usedCitiesThisSeason() {
+  const used = new Set();
+  for (const r of state.rounds) {
+    if (r.air_date >= state.currentRound) continue;
+    for (const a of [r.answer1, r.answer2, r.answer3]) {
+      const n = normalizeCity(a);
+      if (n) used.add(n);
+    }
+  }
+  return used;
+}
+
+function findUsedCities(cities) {
+  const used = usedCitiesThisSeason();
+  const seen = new Set();
+  const hits = [];
+  for (const raw of cities) {
+    const city = raw.trim();
+    const norm = normalizeCity(city);
+    if (!norm || !used.has(norm) || seen.has(norm)) continue;
+    seen.add(norm);
+    hits.push(city);
+  }
+  return hits;
+}
+
+function formatListSv(items) {
+  if (items.length <= 1) return items[0] || '';
+  return `${items.slice(0, -1).join(', ')} och ${items[items.length - 1]}`;
 }
 
 function renderLeaderboard() {
@@ -277,6 +308,18 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   const f = Object.fromEntries(new FormData(form));
+  const repeated = findUsedCities([f.city1, f.city2, f.city3]);
+  if (repeated.length) {
+    const list = formatListSv(repeated);
+    const text = repeated.length === 1
+      ? `${list} har redan varit med i ett avsnitt den här säsongen.`
+      : `${list} har redan varit med i avsnitt den här säsongen.`;
+    if (!confirm(`Obs! ${text}\n\nVill du skicka in din gissning ändå?`)) {
+      msg.className = 'msg warn';
+      msg.textContent = `⚠️ ${text} Ändra staden eller skicka in igen om du vill gissa ändå.`;
+      return;
+    }
+  }
   const btn = $('submit-btn');
   btn.disabled = true;
   msg.className = 'msg';
